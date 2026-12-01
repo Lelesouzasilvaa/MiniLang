@@ -16,25 +16,9 @@ geração de bytecode e execução
 | **Linguagem de implementação** | Python 3.10 ou superior, só com a biblioteca padrão |
 | **Entrada** | arquivo-fonte `.min` da MiniLang estendida |
 | **Artefato** | bytecode em JSON (`.bc`) |
-| **Testes** | 539, com `pytest` |
-
-## Sumário
-
-- [Visão geral](#visão-geral)
-- [Integrantes](#integrantes)
-- [Ambiente e dependências](#ambiente-e-dependências)
-- [Como usar](#como-usar)
-- [Um programa, etapa por etapa](#um-programa-etapa-por-etapa)
-- [A linguagem](#a-linguagem)
-- [Formato do bytecode](#formato-do-bytecode)
-- [Organização do código](#organização-do-código)
-- [Testes e exemplos](#testes-e-exemplos)
-- [Código reaproveitado](#código-reaproveitado)
-- [Limitações](#limitações)
+| **Testes** | `pytest` |
 
 A retrospectiva do desenvolvimento está em [docs/retrospectiva.md](docs/retrospectiva.md).
-
----
 
 ## Visão geral
 
@@ -90,20 +74,17 @@ flowchart LR
 | Integrante | Contribuição |
 | :--- | :--- |
 | **Pedro** | Analisador léxico: alfabeto, classes léxicas e o lexer manual com cursor. Organização do projeto em pacotes por etapa, classes base `Cursor` e `Diagnostic` e formato do bytecode. Revisão e integração do código do grupo |
-| **Thiago** | Primeiros testes automatizados e o fluxo do `main.py` com os diagnósticos. Suporte a `bool`, operadores lógicos e blocos no lexer e no parser, e o exemplo de erros semânticos |
+| **Thiago** | Primeiros testes automatizados e o fluxo do `main.py` com os diagnósticos. Suporte a `bool`, operadores lógicos e blocos no lexer e no parser, e o exemplo de erros semânticos. Revisão final dos testes e da documentação |
 | **Graziella** | Criação do parser e o catálogo da gramática, com os conjuntos FIRST e FOLLOW e a verificação da condição LL(1) |
 | **Arthur** | Nós da AST e o visualizador textual da árvore. Classes base `Node`, `Expression` e `Visitor`, análise semântica (tabela de símbolos, escopos e tipos) e representação intermediária. Integração das etapas, os três comandos, programas de exemplo, testes de aceitação e documentação |
 | **Leticia** | Comandos no parser: programa, lista de itens, declaração, atribuição e saída |
 | **Marcos** | Esqueleto do parser, com o cursor de tokens e o diagnóstico de erro, e as extensões `if`, `while` e `for`. Gerador de bytecode, com a resolução dos saltos e o mapa de origem, e a máquina virtual de pilha |
 | **Jhenifer** | Expressões aritméticas com associatividade à esquerda e os testes de precedência |
 
-## Ambiente e dependências
+## Como usar
 
-| | |
-| :--- | :--- |
-| **Python** | 3.10 ou superior (desenvolvido com 3.12) |
-| **Execução** | só a biblioteca padrão: `json`, `argparse`, `os` e `sys` |
-| **Testes** | `pytest`, listado em `requirements.txt` |
+Precisa de Python 3.10 ou superior. A execução só usa a biblioteca padrão (`json`, `argparse`,
+`os` e `sys`); o `pytest` é necessário apenas para os testes.
 
 ```console
 python -m venv .venv
@@ -111,9 +92,7 @@ python -m venv .venv
 ```
 
 No Windows, o segundo comando é `.venv\Scripts\pip install -r requirements.txt`.
-Todos os comandos deste README são executados na raiz do repositório.
-
-## Como usar
+Todos os comandos abaixo são executados na raiz do repositório.
 
 ### Compilar
 
@@ -142,12 +121,6 @@ Só precisa do `.bc`. O fonte pode nem estar mais na máquina.
 
 ```console
 $ python main.py examples/validos/fatorial.min
-1
-2
-6
-24
-120
-720
 ```
 
 > [!NOTE]
@@ -194,13 +167,12 @@ erro, para não se misturarem com o que o programa imprime.
 
 ```console
 $ python -m pytest
-539 passed
 ```
 
 ## Um programa, etapa por etapa
 
-O exemplo do enunciado, do fonte até a saída. É o conteúdo de `evidencias/`, gerado em uma única
-compilação com `--tudo`.
+O exemplo do enunciado, do fonte até a saída. A pasta `evidencias/` guarda o resultado completo
+de uma única compilação com `--tudo`: `etapas.txt`, `programa.bc` e `saida.txt`.
 
 ```
 int x;
@@ -208,33 +180,7 @@ x = 2 + 3 * 4;
 print(x);
 ```
 
-<details>
-<summary><b>Tokens</b></summary>
-
-```
-KW_INT("int") 1:1
-IDENT("x") 1:5
-SEMICOLON(";") 1:6
-IDENT("x") 2:1
-ASSIGN("=") 2:3
-INT_LITERAL("2") 2:5
-PLUS("+") 2:7
-INT_LITERAL("3") 2:9
-STAR("*") 2:11
-INT_LITERAL("4") 2:13
-SEMICOLON(";") 2:14
-KW_PRINT("print") 3:1
-LPAREN("(") 3:6
-IDENT("x") 3:7
-RPAREN(")") 3:8
-SEMICOLON(";") 3:9
-EOF("") 4:1
-```
-
-</details>
-
-<details>
-<summary><b>AST anotada</b> - símbolo, tipo e posição de cada nó</summary>
+AST anotada, com o símbolo, o tipo e a posição de cada nó:
 
 ```
 Programa
@@ -249,10 +195,7 @@ Programa
     +-- Variavel(x) [s0, int, 3:7]
 ```
 
-</details>
-
-<details>
-<summary><b>Representação intermediária</b></summary>
+Representação intermediária (`s0` é o símbolo de `x`; `t1` e `t2` são temporários):
 
 ```
 s0 = 0
@@ -262,12 +205,7 @@ s0 = t2
 PRINT s0
 ```
 
-`s0` é o símbolo de `x`; `t1` e `t2` são temporários.
-
-</details>
-
-<details>
-<summary><b>Bytecode</b></summary>
+Bytecode, com três posições de memória do tipo `int` (`s0`, `t1` e `t2`, nessa ordem):
 
 ```
 PUSH_INT 0
@@ -287,20 +225,7 @@ PRINT
 HALT
 ```
 
-A memória tem três posições do tipo `int`: `s0`, `t1` e `t2`, nessa ordem.
-
-</details>
-
-<details>
-<summary><b>Saída da VM</b></summary>
-
-```
-14
-```
-
-</details>
-
-Para gerar de novo:
+A VM executa e imprime `14`. Para gerar as evidências de novo:
 
 ```console
 python compilador.py examples/validos/exemplo_enunciado.min -o evidencias/programa.bc --tudo > evidencias/etapas.txt
@@ -310,34 +235,7 @@ python vm.py evidencias/programa.bc > evidencias/saida.txt
 ## A linguagem
 
 Tipos `int` e `bool`, declarações sem inicializador, atribuição, `print`, blocos, `if`/`else` e
-`while`.
-
-```
-// Numeros primos ate 30
-int n;
-n = 2;
-
-while (n <= 30) {
-    bool primo;
-    int divisor;
-    primo = true;
-    divisor = 2;
-
-    while (primo AND divisor * divisor <= n) {
-        if (n - (n / divisor) * divisor == 0) {
-            primo = false;
-        }
-        divisor = divisor + 1;
-    }
-
-    if (primo) {
-        print(n);
-    }
-    n = n + 1;
-}
-```
-
-Operadores, da menor para a maior precedência:
+`while`. Operadores, da menor para a maior precedência:
 
 | Operadores | Operandos | Resultado | Agrupamento |
 | :--- | :--- | :---: | :--- |
@@ -351,21 +249,9 @@ Operadores, da menor para a maior precedência:
 Uma variável começa em `0` ou `false` cada vez que a sua declaração é executada. `AND` e `OR`
 sempre avaliam os dois operandos. A divisão inteira trunca em direção a zero.
 
-<details>
-<summary><b>Nomes da gramática</b> - enunciado e código</summary>
-
 A gramática completa está no começo de `minilang/compiler/syntax/grammar.py`. Os não-terminais
-estão em inglês, como o resto do código:
-
-| Enunciado | Código |
-| :--- | :--- |
-| `Programa`, `ListaItens`, `Item` | `Program`, `ItemList`, `Item` |
-| `Declaracao`, `Atribuicao`, `Saida`, `Bloco` | `Declaration`, `Assignment`, `Output`, `Block` |
-| `Se`, `Senao`, `Enquanto` | `If`, `Else`, `While` |
-| `Ou`, `E`, `Igual`, `Rel` | `Expression`, `Conjunction`, `Equality`, `Relational` |
-| `Soma`, `Termo`, `Fator` | `Addition`, `Term`, `Factor` |
-
-</details>
+estão em inglês, como o resto do código: `Program`, `Declaration`, `Assignment`, `Output`, `Block`,
+`If`, `While`, `Expression`, `Conjunction`, `Equality`, `Relational`, `Addition`, `Term` e `Factor`.
 
 ### Extensão: `for`
 
@@ -401,9 +287,6 @@ O artefato é um arquivo JSON com quatro campos:
 }
 ```
 
-<details open>
-<summary><b>Instruções</b></summary>
-
 | Instrução | Argumento | Efeito |
 | :--- | :---: | :--- |
 | `PUSH_INT` | inteiro | empilha a constante |
@@ -419,13 +302,11 @@ O artefato é um arquivo JSON com quatro campos:
 | `PRINT` | - | desempilha e escreve uma linha |
 | `HALT` | - | encerra a execução |
 
-</details>
-
 Nas binárias o operando direito sai primeiro da pilha, e o cálculo é sempre `esquerda op direita`.
 Cada símbolo e cada temporário da RI ocupa uma posição de memória.
 
-**Diagnósticos de execução.** A VM informa o índice da instrução e, quando o `source_map` tem, a
-linha e a coluna do fonte:
+A VM informa o índice da instrução que falhou e, quando o `source_map` tem, a linha e a coluna do
+fonte. Os diagnósticos de execução são:
 
 | Diagnóstico | Quando acontece |
 | :--- | :--- |
@@ -481,36 +362,37 @@ minilang/
 
 Três regras mantêm as partes separadas:
 
-| Regra | Como aparece no código |
-| :--- | :--- |
-| **A VM só conhece o bytecode** | `minilang/vm/` importa apenas `minilang/bytecode/`. Um teste confere que carregar a VM não carrega nada do compilador |
-| **Um cursor para o lexer e o parser** | `Cursor` guarda a sequência e o índice, com `peek`, `advance`, `check` e `match`. O `Lexer` anda sobre caracteres e o `Parser` sobre tokens |
-| **Um jeito só de percorrer a AST** | `Visitor` tem um método por tipo de nó. O `SemanticAnalyzer` e o `IRGenerator` herdam dele, e cada nó chama o método certo no seu `accept` |
+- **A VM só conhece o bytecode.** `minilang/vm/` importa apenas `minilang/bytecode/`, e um teste
+  confere que carregar a VM não carrega nada do compilador.
+- **Um cursor para o lexer e o parser.** `Cursor` guarda a sequência e o índice, com `peek`,
+  `advance`, `check` e `match`. O `Lexer` anda sobre caracteres e o `Parser` sobre tokens.
+- **Um jeito só de percorrer a AST.** `Visitor` tem um método por tipo de nó. O `SemanticAnalyzer`
+  e o `IRGenerator` herdam dele, e cada nó chama o método certo no seu `accept`.
 
 ## Testes e exemplos
 
-| Pasta | Testes | O que confere |
-| :--- | :---: | :--- |
-| `tests/lexical/` | 108 | tokens, posições, CRLF, TAB e símbolos inválidos |
-| `tests/syntax/` | 109 | AST, precedência, associatividade e erros sintáticos |
-| `tests/semantic/` | 44 | vínculos, tipos, escopos e posição dos diagnósticos |
-| `tests/ir/` | 39 | forma textual da RI, rótulos e saltos |
-| `tests/codegen/` | 69 | expansão da RI, saltos resolvidos e campos do artefato |
-| `tests/bytecode/` | 13 | ida e volta do artefato em JSON |
-| `tests/vm/` | 68 | cada instrução e cada diagnóstico, com bytecode escrito à mão |
-| `tests/integration/` | 89 | os três comandos, os programas de `examples/` e a seção G do enunciado |
+Há um arquivo de teste por etapa, em `tests/`, mais os de integração:
 
-Os programas de `examples/` são executados pelo teste `tests/integration/test_examples.py`, que
-compara a saída de cada um com o resultado esperado.
+| Arquivo | O que confere |
+| :--- | :--- |
+| `lexical/test_lexer.py` | tokens, posições, CRLF, TAB e símbolos inválidos |
+| `syntax/test_parser.py` | AST, precedência, associatividade e erros sintáticos |
+| `semantic/test_analyzer.py` | vínculos, tipos, escopos e posição dos diagnósticos |
+| `ir/test_generator.py` | forma textual da RI, rótulos e saltos |
+| `codegen/test_bytecode_generator.py` | expansão da RI e saltos resolvidos |
+| `bytecode/test_artifact.py` | ida e volta do artefato em JSON |
+| `vm/test_machine.py` | cada instrução e cada diagnóstico, com bytecode escrito à mão |
+| `integration/test_acceptance.py` | os testes de referência da seção G do enunciado |
+| `integration/test_examples.py` | os programas de `examples/` e as evidências |
+| `integration/test_commands.py` | os três comandos |
+
+Os programas de `examples/` têm o resultado esperado em `test_examples.py`:
 
 | Pasta | Programas |
 | :--- | :--- |
 | `examples/validos/` | `exemplo_enunciado`, `expressoes`, `fatorial`, `fibonacci`, `primos`, `mdc`, `escopos` e `extensoes` |
 | `examples/fronteira/` | `vazio`, `blocos_vazios`, `formatacao` (CRLF, TAB e nomes como `ANDx`) e `limites` |
 | `examples/invalidos/` | `lexico`, `sintatico`, `semantico` e `execucao`, um por fase |
-
-A pasta `evidencias/` guarda `etapas.txt`, `programa.bc` e `saida.txt` de uma mesma compilação do
-exemplo do enunciado. Um teste refaz a compilação e a execução e compara com o que está salvo.
 
 ## Código reaproveitado
 
@@ -519,7 +401,7 @@ exemplo do enunciado. Um teste refaz a compilação e a execução e compara com
 | **Trabalho 01** - analisador léxico | `alphabet.py`, a contagem de linha e coluna e os métodos `identifier`, `number` e `line_comment` | A tabela de classes léxicas deu lugar a um `scan_token` direto e a dois dicionários em `tokens.py` |
 | **Trabalho 02** - analisador sintático | O parser descendente recursivo, com um método por não-terminal e o tratamento de erro por `ParseError`, e os nós da AST com `label()` e `children()` | A comparação foi separada em igualdade e relacional, e os nós ganharam as classes base `Node` e `Expression` |
 | **Atividades** | Blocos, `if`, `while` e `for`, e os programas `lexico`, `sintatico` e `semantico` de `examples/invalidos/` | Os exemplos foram renomeados e passaram a ter resultado esperado |
-| **Testes** | Os casos de tokens e posições do lexer e os de expressões, programas e erros do parser | Mantidos e ampliados |
+| **Testes** | Os casos de tokens e posições do lexer e os de expressões, programas e erros do parser | Revisados para o trabalho final |
 
 São novos neste trabalho as classes base `Cursor` e `Visitor`, a análise semântica, a RI, o gerador
 de bytecode, a máquina virtual, os três comandos e os testes de integração.
@@ -531,9 +413,7 @@ de bytecode, a máquina virtual, os três comandos e os testes de integração.
 - `for` é palavra reservada por causa da extensão, então não pode ser nome de variável.
 - Não há operador unário: `-7` se escreve `0 - 7`.
 - Não há verificação de overflow. Os inteiros são os do Python, sem limite de 32 bits.
-- `AND` e `OR` sempre avaliam os dois operandos, como pede o enunciado.
 - A saída do programa é escrita quando a execução termina (ou falha), não a cada `print`.
 - A VM para depois de 1.000.000 de instruções, para um laço infinito não travar a execução.
 - Aninhamento muito profundo é recusado com diagnóstico em vez de estourar a pilha do Python:
   perto de 75 níveis de parênteses, ou uma expressão com mais de 300 operadores em sequência.
-- Cada símbolo inválido gera um diagnóstico léxico próprio: `@@@` produz três.
