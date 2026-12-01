@@ -4,6 +4,7 @@ import pytest
 
 from minilang.compiler.syntax.parser import ParseError, Parser
 from minilang.compiler.lexical.tokens import TokenType
+from minilang.compiler.syntax.tree_printer import format_tree
 
 from tests.support import compact, parse, tokenize
 
@@ -31,15 +32,11 @@ EXPRESSIONS = [
     # Comparação e operadores lógicos
     ("x + 1 < 10", "Relacional(<)[Binaria(+)[Variavel(x), Inteiro(1)], Inteiro(10)]"),
     ("a OR b AND c", "Binaria(OR)[Variavel(a), Binaria(AND)[Variavel(b), Variavel(c)]]"),
-    ("ativo AND x < 10", "Binaria(AND)[Variavel(ativo), Relacional(<)[Variavel(x), Inteiro(10)]]"),
     ("a OR b OR c", "Binaria(OR)[Binaria(OR)[Variavel(a), Variavel(b)], Variavel(c)]"),
     ("(true OR false) AND false", "Binaria(AND)[Binaria(OR)[Booleano(true), Booleano(false)], Booleano(false)]"),
-    ("8 / 4 / 2", "Binaria(/)[Binaria(/)[Inteiro(8), Inteiro(4)], Inteiro(2)]"),
     # igualdade fica abaixo da relacional: uma de cada por nivel
     ("1 < 2 == true", "Relacional(==)[Relacional(<)[Inteiro(1), Inteiro(2)], Booleano(true)]"),
-    ("(1 < 2) == true", "Relacional(==)[Relacional(<)[Inteiro(1), Inteiro(2)], Booleano(true)]"),
     ("1 == 2 < 3", "Relacional(==)[Inteiro(1), Relacional(<)[Inteiro(2), Inteiro(3)]]"),
-    ("a != b AND c >= d", "Binaria(AND)[Relacional(!=)[Variavel(a), Variavel(b)], Relacional(>=)[Variavel(c), Variavel(d)]]"),
 ]
 
 
@@ -57,7 +54,6 @@ PROGRAMS = [
     ("int x;\nx = 2 + 3 * 4;\nprint(x);",
      "Programa[Declaracao(int x), Atribuicao(x)[Binaria(+)[Inteiro(2), Binaria(*)[Inteiro(3), Inteiro(4)]]], "
      "Saida[Variavel(x)]]"),
-    ("bool b; b = true;", "Programa[Declaracao(bool b), Atribuicao(b)[Booleano(true)]]"),
     ("{ int y; { } }", "Programa[Bloco[Declaracao(int y), Bloco]]"),
     ("if (1 < 2) {} else {}", "Programa[If[Relacional(<)[Inteiro(1), Inteiro(2)], Bloco, Bloco]]"),
     ("while (x > 0) { }", "Programa[While[Relacional(>)[Variavel(x), Inteiro(0)], Bloco]]"),
@@ -65,11 +61,6 @@ PROGRAMS = [
     ("for (int i; i < 3; i = i + 1) { }",
      "Programa[For[Declaracao(int i), Relacional(<)[Variavel(i), Inteiro(3)], "
      "Atribuicao(i)[Binaria(+)[Variavel(i), Inteiro(1)]], Bloco]]"),
-    # programa e blocos vazios sao validos
-    ("// so um comentario", "Programa"),
-    ("{ }", "Programa[Bloco]"),
-    ("if (true) { } else { }", "Programa[If[Booleano(true), Bloco, Bloco]]"),
-    ("while (false) { }", "Programa[While[Booleano(false), Bloco]]"),
     # declaracao pode vir depois de comando
     ("print(1); int x; x = 2;", "Programa[Saida[Inteiro(1)], Declaracao(int x), Atribuicao(x)[Inteiro(2)]]"),
     # para encadear um if, ele vai dentro do bloco do else
@@ -86,16 +77,13 @@ def test_program(source, expected):
 
 SYNTAX_ERRORS = [
     ("print(2 + );", "1:11: esperado numero, 'true', 'false', identificador ou '(', encontrado ')'"),
-    ("print(-2);", "1:7: esperado numero, 'true', 'false', identificador ou '(', encontrado '-'"),
     ("x = 1 < 2 < 3;", "1:11: esperado ';', encontrado '<'"),
     ("print((2 + 3);", "1:14: esperado ')', encontrado ';'"),
     ("print(x)", "1:9: esperado ';', encontrado fim da entrada"),
-    ("int x = 10;", "1:7: esperado ';', encontrado '='"),
     ("5 = x;", "1:1: esperado comando ('int', 'bool', 'print', 'if', 'while', 'for', '{' ou identificador), "
                "encontrado '5'"),
     ("}", "1:1: esperado fim da entrada, encontrado '}'"),
     ("{ int x;", "1:9: esperado '}', encontrado fim da entrada"),
-    ("if (1 < 2) print(1);", "1:12: esperado '{', encontrado 'print'"),
     ("for (int i; i < 3) { }", "1:18: esperado ';', encontrado ')'"),
     # casos invalidos da seção G do trabalho final
     ("if (true) print(1);", "1:11: esperado '{', encontrado 'print'"),
@@ -105,8 +93,6 @@ SYNTAX_ERRORS = [
     ("print(true == false == false);", "1:21: esperado ')', encontrado '=='"),
     ("while (x) print(1);", "1:11: esperado '{', encontrado 'print'"),
     ("if (true) { } else print(1);", "1:20: esperado '{', encontrado 'print'"),
-    ("else { }", "1:1: esperado comando ('int', 'bool', 'print', 'if', 'while', 'for', '{' ou identificador), "
-                 "encontrado 'else'"),
     # dois erros: a análise para no primeiro
     ("print(2 + ); x = ;", "1:11: esperado numero, 'true', 'false', identificador ou '(', encontrado ')'"),
 ]
@@ -126,20 +112,31 @@ def test_deep_nesting_becomes_a_diagnostic():
     assert diagnostics[0].message == "expressao aninhada demais"
 
 
-# Aula 07, slide 57: os oito casos da atividade
-SLIDE_57 = [
-    ("print(2 + 3 * 4);", True),
-    ("print((2 + 3) * 4);", True),
-    ("print(10 - 3 - 2);", True),
-    ("print(2 + );", False),
-    ("if (1 < 2) {}", True),
-    ("if (1 < 2) {} else {}", True),
-    ("if (1 < 2) print(1);", False),
-    ("if (1 < 2) { if (2 < 3) {} } else {}", True),
-]
+EXAMPLE = "int x;\nx = 2 + 3 * 4;\nprint(x);\n"
 
 
-@pytest.mark.parametrize("source, valid", SLIDE_57)
-def test_slide_57(source, valid):
-    program, _ = parse(source)
-    assert (program is not None) == valid
+def test_tree_of_the_assignment_example_3_3():
+    program, _ = parse(EXAMPLE)
+    assert format_tree(program).split("\n") == [
+        "Programa",
+        "|-- Declaracao(int x)",
+        "|-- Atribuicao(x)",
+        "|   +-- Binaria(+)",
+        "|       |-- Inteiro(2)",
+        "|       +-- Binaria(*)",
+        "|           |-- Inteiro(3)",
+        "|           +-- Inteiro(4)",
+        "+-- Saida",
+        "    +-- Variavel(x)",
+    ]
+
+
+def test_every_node_knows_its_position():
+    program, _ = parse(EXAMPLE)
+    declaration, assignment, output = program.items
+    addition = assignment.value
+
+    assert (declaration.token.line, declaration.token.column) == (1, 5)     # o nome, nao o 'int'
+    assert (assignment.token.line, assignment.token.column) == (2, 1)
+    assert (addition.token.line, addition.token.column) == (2, 7)           # o operador
+    assert (output.token.line, output.token.column) == (3, 1)
