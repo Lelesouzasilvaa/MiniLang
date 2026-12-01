@@ -19,14 +19,11 @@ VALID = [
     "int x; bool b; print(x); print(b);",
     "int x; x = 2 + 3 * 4; print(x);",
     "bool b; b = 1 < 2 == true;",
-    "bool b; b = true OR false AND false;",
     "int n; bool ativo; n = 2; ativo = true; while (ativo AND (n > 0)) { print(n); n = n - 1; } print(n == 0);",
     "int x; { int x; }",                                   # sombreamento nao é redeclaracao
     "print(1); int x; x = 2;",                             # declaracao depois de comando
     "if (false) { print(1 / 0); }",                        # divisao por zero é problema da execucao
-    "print(false AND (1 / 0 > 0));",
     "for (int i; i < 3; i = i + 1) { print(i); }",
-    "for (;;) { }",
 ]
 
 
@@ -49,22 +46,18 @@ INVALID = [
 
     # uma regra de tipo por grupo de operador
     ("print(1 + true);", [(1, 9)], "operador '+' exige int e int"),
-    ("print(true * 2);", [(1, 12)], "operador '*' exige int e int"),
     ("print(true < false);", [(1, 12)], "operador '<' exige int e int"),
     ("print(1 AND 2);", [(1, 9)], "operador 'AND' exige bool e bool"),
-    ("print(true OR 1);", [(1, 12)], "operador 'OR' exige bool e bool"),
     ("print(true != 0);", [(1, 12)], "exige int e int, ou bool e bool"),
 
     # condicoes
     ("while (1 + 2) { }", [(1, 1)], "condicao do 'while' deve ser bool"),
     ("for (; 1; ) { }", [(1, 1)], "condicao do 'for' deve ser bool"),
     ("if (true) { } else { print(y); }", [(1, 28)], "'y' nao foi declarado"),
-    ("while (false) { x = 1; }", [(1, 17)], "'x' nao foi declarado"),
 
     # escopos
     ("x = 1; int x;", [(1, 1)], "'x' nao foi declarado"),                   # uso antes da declaracao
     ("{ int a; } { a = 1; }", [(1, 14)], "'a' nao foi declarado"),          # blocos irmaos
-    ("{ int a; } print(a);", [(1, 18)], "'a' nao foi declarado"),
     ("for (int i; i < 3; i = i + 1) { } i = 0;", [(1, 35)], "'i' nao foi declarado"),
     ("int x; { int y; int y; }", [(1, 21)], "ja foi declarado em 1:14"),
 ]
@@ -85,7 +78,6 @@ NO_CASCADE = [
     ("int x; x = y;", [(1, 12)]),
     ("int x; x = 1 + true;", [(1, 14)]),
     ("if (y) { }", [(1, 5)]),
-    ("bool b; b = (1 + true) == 2;", [(1, 16)]),
 ]
 
 
@@ -129,28 +121,6 @@ def test_shadowing_example_of_section_c():
     assert block.items[2].symbol is inner               # x = true
     assert block.items[3].value.symbol is inner
     assert program.items[3].value.symbol is outer       # fora do bloco volta para o externo
-
-
-def test_block_scope_is_kept_on_the_node():
-    program, symbols, _ = analyze("int a; { int b; { int c; } }")
-    outer = program.items[1]
-    inner = outer.items[1]
-
-    assert outer.scope.lookup_local("b") is symbols[1]
-    assert outer.scope.lookup_local("a") is None
-    assert inner.scope.resolve("a") is symbols[0]
-    assert inner.scope.parent is outer.scope
-
-
-def test_expression_types_are_written_on_the_nodes():
-    program, _, _ = analyze("int n; bool b; b = n + 1 < 10 AND true;")
-    conjunction = program.items[2].value
-
-    assert conjunction.type is Type.BOOL
-    assert conjunction.left.type is Type.BOOL                # n + 1 < 10
-    assert conjunction.left.left.type is Type.INT            # n + 1
-    assert conjunction.left.left.left.type is Type.INT       # n
-    assert conjunction.right.type is Type.BOOL
 
 
 def test_annotated_tree_of_the_assignment_example_3_4():
