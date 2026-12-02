@@ -1,5 +1,6 @@
 """Roda cada programa de examples/ pelo comando integrado e confere com o resultado esperado"""
 
+import json
 import os
 
 import pytest
@@ -22,10 +23,12 @@ VALID = {
     "validos/mdc.min": "6 true",
     "validos/escopos.min": "7 true 7 1 1",
     "validos/extensoes.min": "0 0 1 2 3 4",
+    "validos/booleanos_e_laco.min": "2 1 true",
     "fronteira/vazio.min": "",
     "fronteira/blocos_vazios.min": "",
     "fronteira/formatacao.min": "3 true",
     "fronteira/limites.min": "2147483647 -2147483648 49 3 -3 -3 3",
+    
 }
 
 # programa -> (fase, posicoes dos diagnosticos, o que sai antes de parar)
@@ -107,3 +110,38 @@ def test_saved_evidence_matches_a_new_compilation(tmp_path, capsys):
 def test_saved_output_matches_running_the_saved_bytecode(capsys):
     assert vm.main([os.path.join(EVIDENCE, "programa.bc")]) == 0
     assert capsys.readouterr().out == read(EVIDENCE, "saida.txt")
+
+def test_booleanos_e_laco_compiles_with_different_initial_values(tmp_path):
+    source = path_of("validos/booleanos_e_laco.min")
+
+    source_n2 = tmp_path / "booleanos_n2.min"
+    source_n1 = tmp_path / "booleanos_n1.min"
+
+    content = read(source)
+    source_n2.write_text(content, encoding="utf-8")
+    source_n1.write_text(content.replace("n = 2;", "n = 1;"), encoding="utf-8")
+
+    bytecode_n2 = tmp_path / "booleanos_n2.bc"
+    bytecode_n1 = tmp_path / "booleanos_n1.bc"
+
+    assert compilador.main([str(source_n2), "-o", str(bytecode_n2)]) == 0
+    assert compilador.main([str(source_n1), "-o", str(bytecode_n1)]) == 0
+
+    with open(bytecode_n2, encoding="utf-8") as file:
+        artifact_n2 = json.load(file)
+
+    with open(bytecode_n1, encoding="utf-8") as file:
+        artifact_n1 = json.load(file)
+
+    instructions_n2 = artifact_n2["instructions"]
+    instructions_n1 = artifact_n1["instructions"]
+
+    assert len(instructions_n2) == len(instructions_n1)
+    assert instructions_n2[4] == {"op": "PUSH_INT", "arg": 2}
+    assert instructions_n1[4] == {"op": "PUSH_INT", "arg": 1}
+
+    instructions_n2[4] = instructions_n1[4]
+    assert instructions_n2 == instructions_n1
+
+    assert artifact_n2["memory_types"] == artifact_n1["memory_types"]
+    assert artifact_n2["source_map"] == artifact_n1["source_map"]
