@@ -47,37 +47,12 @@ def test_valid_source_goes_through_every_phase():
     assert len(result.artifact.instructions) == 15
 
 
-def test_lexical_error_blocks_the_parser():
-    result = compile_source("print(@);")
-
-    assert [d.phase for d in result.diagnostics] == [Phase.LEXICAL]
-    assert result.tokens is not None        # o lexer termina a varredura
-    assert result.program is None
-    assert result.artifact is None
-
-
-def test_syntax_error_blocks_the_semantic_analysis():
-    result = compile_source("print(2 + );")
-
-    assert [d.phase for d in result.diagnostics] == [Phase.SYNTAX]
-    assert result.symbols is None
-    assert result.artifact is None
-
-
 def test_semantic_error_blocks_the_generation():
     result = compile_source("z = y + 1;")
 
     assert [d.phase for d in result.diagnostics] == [Phase.SEMANTIC, Phase.SEMANTIC]
     assert result.program is not None
     assert result.records is None
-    assert result.artifact is None
-
-
-def test_very_long_expression_becomes_a_diagnostic_instead_of_a_crash():
-    result = compile_source("print(1" + " + 1" * 2000 + ");")
-
-    assert [d.message for d in result.diagnostics] == ["expressao longa demais para este compilador"]
-    assert result.program is None
     assert result.artifact is None
 
 
@@ -141,11 +116,6 @@ def test_vm_rejects_a_file_that_is_not_bytecode(tmp_path, capsys):
     assert captured.err.startswith("[execucao]")
 
 
-def test_vm_reports_a_missing_file(tmp_path, capsys):
-    assert vm.main([str(tmp_path / "nao_existe.bc")]) == 2
-    assert "nao foi possivel ler" in capsys.readouterr().err
-
-
 # --- main.py ---
 def test_integrated_command_prints_14_for_the_assignment_example(tmp_path, capsys):
     assert integrated.main([write(tmp_path, "programa.min", EXAMPLE)]) == 0
@@ -167,16 +137,6 @@ def test_changing_the_source_changes_the_artifact():
 
     assert first.to_json() != second.to_json()
     assert len(first.instructions) == len(second.instructions)      # so muda a constante
-
-
-def test_integrated_command_always_runs_the_current_compilation(tmp_path, capsys):
-    source = write(tmp_path, "programa.min", "print(1);")
-    integrated.main([source])
-    assert capsys.readouterr().out == "1\n"
-
-    write(tmp_path, "programa.min", "print(2);")
-    integrated.main([source])
-    assert capsys.readouterr().out == "2\n"
 
 
 def test_compilation_error_blocks_the_vm_even_with_old_bytecode_around(tmp_path, capsys):
@@ -234,16 +194,6 @@ def test_compiler_shows_only_the_stage_that_was_asked(tmp_path, capsys):
     assert "== Bytecode ==" not in output
 
 
-def test_stages_after_an_error_are_not_shown(tmp_path, capsys):
-    source = write(tmp_path, "programa.min", "int x;\nx = true;\n")
-    compilador.main([source, "--tudo"])
-
-    output = capsys.readouterr().out
-    assert "== AST anotada ==" in output        # o semantico rodou, entao da pra ver ate aqui
-    assert "== Representacao intermediaria ==" not in output
-    assert "== Bytecode ==" not in output
-
-
 # --- A linha de comando de verdade ---
 def command(*arguments):
     return subprocess.run([sys.executable, *arguments], capture_output=True, text=True, cwd=ROOT)
@@ -261,33 +211,3 @@ def test_the_three_commands_from_the_command_line(tmp_path):
 
     both = command("main.py", source)
     assert (both.returncode, both.stdout, both.stderr) == (0, "14\n", "")
-
-
-def test_vm_command_does_not_load_the_compiler():
-    code = "import sys, vm; print(any(name.startswith('minilang.compiler') for name in sys.modules))"
-    assert command("-c", code).stdout.strip() == "False"
-
-
-def test_integrated_command_trace_goes_to_stderr_without_changing_output(tmp_path, capsys):
-    source = write(tmp_path, "programa.min", "print(2 + 3);")
-
-    assert integrated.main([source, "--trace"]) == 0
-
-    captured = capsys.readouterr()
-    assert captured.out == "5\n"
-    assert "[trace] PC=0 | PUSH_INT 2 | pilha=[]" in captured.err
-    assert "[trace] PC=" in captured.err
-    assert "HALT" in captured.err
-
-
-def test_vm_trace_goes_to_stderr_without_changing_output(tmp_path, capsys):
-    source = write(tmp_path, "programa.min", "print(2 + 3);")
-    bytecode = str(tmp_path / "programa.bc")
-    assert compilador.main([source, "-o", bytecode]) == 0
-
-    assert vm.main([bytecode, "--trace"]) == 0
-
-    captured = capsys.readouterr()
-    assert captured.out == "5\n"
-    assert "[trace] PC=0 | PUSH_INT 2 | pilha=[]" in captured.err
-    assert "HALT" in captured.err

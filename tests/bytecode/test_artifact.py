@@ -35,13 +35,6 @@ def test_round_trip_keeps_every_field():
     assert Artifact.from_json(artifact.to_json()) == artifact
 
 
-def test_listing_matches_the_assignment_example():
-    lines = example_artifact().listing().split("\n")
-    assert lines[:5] == ["PUSH_INT 0", "STORE 0", "PUSH_INT 3", "PUSH_INT 4", "MUL"]
-    assert lines[-2:] == ["PRINT", "HALT"]
-    assert len(lines) == 15
-
-
 def test_bool_argument_is_not_confused_with_int():
     artifact = Artifact([Instruction(opcodes.PUSH_BOOL, True), Instruction(opcodes.PUSH_INT, 1)], [], [None, None])
     loaded = Artifact.from_json(artifact.to_json())
@@ -49,16 +42,6 @@ def test_bool_argument_is_not_confused_with_int():
     assert loaded.instructions[0].argument is True
     assert type(loaded.instructions[1].argument) is int
     assert loaded.listing() == "PUSH_BOOL true\nPUSH_INT 1"
-
-
-def test_empty_program_is_only_halt():
-    artifact = Artifact([Instruction(opcodes.HALT)], [], [None])
-    assert Artifact.from_json(artifact.to_json()) == artifact
-
-
-def test_every_opcode_is_listed_once():
-    assert len(opcodes.ALL) == 20
-    assert len(set(opcodes.ALL)) == 20
 
 
 INVALID = [

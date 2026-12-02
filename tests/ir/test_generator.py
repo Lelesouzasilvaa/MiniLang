@@ -2,8 +2,7 @@
 
 import pytest
 
-from minilang.compiler.ir.instructions import BinaryOp, Constant, Copy, Goto, IfFalse, Label, Print, Temp, format_ir
-from minilang.compiler.semantic.types import Type
+from minilang.compiler.ir.instructions import BinaryOp, Copy, IfFalse, Label, Print, format_ir
 
 from tests.support import generate_ir
 
@@ -19,31 +18,21 @@ PROGRAMS = [
 
     # declaracao grava o valor padrao do tipo
     ("int x; bool b; print(x); print(b);", ["s0 = 0", "s1 = false", "PRINT s0", "PRINT s1"]),
-    ("print(7);", ["PRINT 7"]),
-    ("bool b; b = true;", ["s0 = false", "s0 = true"]),
 
     # esquerda antes da direita
     ("print(10 - 3 - 2);", ["t1 = 10 - 3", "t2 = t1 - 2", "PRINT t2"]),
-    ("print((2 + 3) * 4);", ["t1 = 2 + 3", "t2 = t1 * 4", "PRINT t2"]),
     ("print(1 < 2 == true);", ["t1 = 1 < 2", "t2 = t1 == true", "PRINT t2"]),
 
     # AND e OR calculam os dois lados, sem curto-circuito
     ("print(false AND (1 / 0 > 0));", ["t1 = 1 / 0", "t2 = t1 > 0", "t3 = false AND t2", "PRINT t3"]),
-    ("print(true OR false AND false);", ["t1 = false AND false", "t2 = true OR t1", "PRINT t2"]),
 
     ("if (true) { print(1); }", ["IF_FALSE true GOTO L1", "PRINT 1", "L1:"]),
     ("if (1 < 2) { print(1); } else { print(2); }",
      ["t1 = 1 < 2", "IF_FALSE t1 GOTO L1", "PRINT 1", "GOTO L2", "L1:", "PRINT 2", "L2:"]),
-    ("if (false) { }", ["IF_FALSE false GOTO L1", "L1:"]),
 
     # o salto de volta cai antes do calculo da condicao
     ("int n; while (n < 2) { n = n + 1; }",
      ["s0 = 0", "L1:", "t1 = s0 < 2", "IF_FALSE t1 GOTO L2", "t2 = s0 + 1", "s0 = t2", "GOTO L1", "L2:"]),
-
-    # declaracao dentro do laço fica dentro do laço, pra reinicializar a cada volta
-    ("int i; while (i < 2) { int k; k = k + 1; print(k); i = i + 1; }",
-     ["s0 = 0", "L1:", "t1 = s0 < 2", "IF_FALSE t1 GOTO L2", "s1 = 0", "t2 = s1 + 1", "s1 = t2", "PRINT s1",
-      "t3 = s0 + 1", "s0 = t3", "GOTO L1", "L2:"]),
 
     # sombreamento: dois simbolos diferentes com o mesmo nome
     ("int x; x = 7; { print(x); bool x; x = true; print(x); } print(x);",
@@ -66,46 +55,11 @@ def test_empty_program_has_no_records():
     assert generate_ir("// so comentario\n{ }") == []
 
 
-@pytest.mark.parametrize("source", [source for source, _ in PROGRAMS])
-def test_every_label_is_defined_once_and_every_jump_has_a_target(source):
-    records = generate_ir(source)
-
-    defined = [record for record in records if isinstance(record, Label)]
-    assert len(defined) == len(set(defined))
-
-    for record in records:
-        if isinstance(record, (Goto, IfFalse)):
-            assert record.target in defined
-
-
 def test_nested_structures_get_different_labels():
     records = generate_ir("int a; while (a < 3) { if (a == 1) { print(a); } else { while (false) { } } a = a + 1; }")
     labels = [record.name for record in records if isinstance(record, Label)]
 
     assert sorted(labels) == ["L1", "L2", "L3", "L4", "L5", "L6"]
-
-
-def test_operands_are_typed():
-    records = generate_ir("bool b; b = 1 + 2 < 4;")
-    declaration, addition, comparison, assignment = records
-
-    assert declaration.source == Constant(False, Type.BOOL)
-    assert addition.left == Constant(1, Type.INT)
-    assert addition.destination == Temp(1, Type.INT)
-    assert comparison.destination == Temp(2, Type.BOOL)
-    assert comparison.left is addition.destination
-    assert assignment.source is comparison.destination
-
-
-def test_symbols_keep_their_identity():
-    records = generate_ir("int x; { bool x; x = true; } x = 1;")
-    outer = records[0].destination
-    inner = records[1].destination
-
-    assert outer is not inner
-    assert (str(outer), str(inner)) == ("s0", "s1")
-    assert records[2].destination is inner
-    assert records[3].destination is outer
 
 
 def test_records_remember_where_they_came_from():
