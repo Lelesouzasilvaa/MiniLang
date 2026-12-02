@@ -209,8 +209,19 @@ def test_integrated_command_keeps_the_stages_out_of_the_program_output(tmp_path,
     captured = capsys.readouterr()
     assert captured.out == "14\n"
     for title in ["Tokens", "AST", "Tabela de simbolos", "AST anotada", "Representacao intermediaria", "Bytecode",
-                  "Tipos da memoria"]:
+                  "Tipos da memoria", "Mapa de memoria"]:
         assert f"== {title} ==" in captured.err
+
+
+def test_inspection_shows_memory_map():
+    result = compile_source(EXAMPLE)
+
+    assert result.diagnostics == []
+    assert result.memory_map == [
+        (0, "s0", "int"),
+        (1, "t1", "int"),
+        (2, "t2", "int"),
+    ]
 
 
 def test_compiler_shows_only_the_stage_that_was_asked(tmp_path, capsys):
@@ -255,3 +266,28 @@ def test_the_three_commands_from_the_command_line(tmp_path):
 def test_vm_command_does_not_load_the_compiler():
     code = "import sys, vm; print(any(name.startswith('minilang.compiler') for name in sys.modules))"
     assert command("-c", code).stdout.strip() == "False"
+
+
+def test_integrated_command_trace_goes_to_stderr_without_changing_output(tmp_path, capsys):
+    source = write(tmp_path, "programa.min", "print(2 + 3);")
+
+    assert integrated.main([source, "--trace"]) == 0
+
+    captured = capsys.readouterr()
+    assert captured.out == "5\n"
+    assert "[trace] PC=0 | PUSH_INT 2 | pilha=[]" in captured.err
+    assert "[trace] PC=" in captured.err
+    assert "HALT" in captured.err
+
+
+def test_vm_trace_goes_to_stderr_without_changing_output(tmp_path, capsys):
+    source = write(tmp_path, "programa.min", "print(2 + 3);")
+    bytecode = str(tmp_path / "programa.bc")
+    assert compilador.main([source, "-o", bytecode]) == 0
+
+    assert vm.main([bytecode, "--trace"]) == 0
+
+    captured = capsys.readouterr()
+    assert captured.out == "5\n"
+    assert "[trace] PC=0 | PUSH_INT 2 | pilha=[]" in captured.err
+    assert "HALT" in captured.err
