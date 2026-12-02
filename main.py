@@ -21,6 +21,7 @@ def main(arguments=None) -> int:
         default=None,
         help="limite maximo de instrucoes da VM"
     )
+    parser.add_argument("--trace", action="store_true", help="mostra a execucao passo a passo da VM")
     add_inspection_options(parser)
     options = parser.parse_args(arguments)
     if options.step_limit is not None and options.step_limit <= 0:

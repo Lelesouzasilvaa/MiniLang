@@ -23,6 +23,7 @@ class Compilation:
     records: list = None        # a RI
     artifact: object = None     # o bytecode: so existe se nao houve nenhum erro
     diagnostics: list = field(default_factory=list)
+    memory_map: list = field(default_factory=list)
 
 
 def compile_source(source: str) -> Compilation:
@@ -42,7 +43,9 @@ def compile_source(source: str) -> Compilation:
             return result
 
         result.records = IRGenerator().generate(result.program)
-        result.artifact = BytecodeGenerator().generate(result.records)
+        generator = BytecodeGenerator()
+        result.artifact = generator.generate(result.records)
+        result.memory_map = generator.memory_map()
     except RecursionError:
         # uma expressao com centenas de operadores vira uma arvore funda demais pra percorrer
         return Compilation(tokens=result.tokens, diagnostics=[TOO_DEEP])

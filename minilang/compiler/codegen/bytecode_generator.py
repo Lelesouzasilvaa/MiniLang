@@ -94,3 +94,9 @@ class BytecodeGenerator:
         for instruction in self.instructions:
             if instruction.opcode in opcodes.JUMPS:
                 instruction.argument = self.label_index[instruction.argument]
+
+    def memory_map(self) -> list:
+        return [
+            (position, str(operand), operand.type.value)
+            for operand, position in self.slots.items()
+        ]
