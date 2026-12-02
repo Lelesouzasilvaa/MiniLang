@@ -71,3 +71,8 @@ HALT
 == Tipos da memoria ==
 int, int, int
 
+== Mapa de memoria ==
+0 = s0 (int)
+1 = t1 (int)
+2 = t2 (int)
+

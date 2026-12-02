@@ -46,8 +46,16 @@ def print_stages(result, options, stream) -> None:
     if wanted("bytecode") and result.artifact is not None:
         section("Bytecode", result.artifact.listing())
         section("Tipos da memoria", ", ".join(result.artifact.memory_types))
+        section("Mapa de memoria", format_memory_map(result.memory_map))
 
 
 def print_diagnostics(diagnostics: list, stream) -> None:
     for diagnostic in diagnostics:
         print(f"[{diagnostic.phase.value}] {diagnostic}", file=stream)
+
+
+def format_memory_map(memory_map: list) -> str:
+    return "\n".join(
+        f"{position} = {name} ({type_name})"
+        for position, name, type_name in memory_map
+    )

@@ -169,8 +169,19 @@ def test_integrated_command_keeps_the_stages_out_of_the_program_output(tmp_path,
     captured = capsys.readouterr()
     assert captured.out == "14\n"
     for title in ["Tokens", "AST", "Tabela de simbolos", "AST anotada", "Representacao intermediaria", "Bytecode",
-                  "Tipos da memoria"]:
+                  "Tipos da memoria", "Mapa de memoria"]:
         assert f"== {title} ==" in captured.err
+
+
+def test_inspection_shows_memory_map():
+    result = compile_source(EXAMPLE)
+
+    assert result.diagnostics == []
+    assert result.memory_map == [
+        (0, "s0", "int"),
+        (1, "t1", "int"),
+        (2, "t2", "int"),
+    ]
 
 
 def test_compiler_shows_only_the_stage_that_was_asked(tmp_path, capsys):

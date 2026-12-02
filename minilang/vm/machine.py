@@ -42,9 +42,10 @@ def type_name(value) -> str:
 
 class VirtualMachine:
 
-    def __init__(self, artifact, step_limit: int = STEP_LIMIT):
+    def __init__(self, artifact, step_limit: int = STEP_LIMIT, trace=None):
         self.artifact = artifact
         self.step_limit = step_limit
+        self.trace = trace
         self.reset()
 
     def reset(self) -> None:
@@ -63,6 +64,12 @@ class VirtualMachine:
                 self.fail(f"posicao de instrucao invalida: {self.pc}")
 
             instruction = instructions[self.pc]
+            if self.trace is not None:
+                print(
+                    f"[trace] PC={self.pc} | {instruction} | pilha={self.stack!r}",
+                    file=self.trace
+                )
+
             if instruction.opcode == opcodes.HALT:
                 return self.output
 
